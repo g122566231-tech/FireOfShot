@@ -1,0 +1,56 @@
+name: ipa
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p Payload/FireOfShot.app
+          APP=Payload/FireOfShot.app
+          cat > app.swift <<'EOF'
+          import UIKit
+          import WebKit
+          @main
+          class AppDelegate: UIResponder, UIApplicationDelegate {
+            var window: UIWindow?
+            func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+              let c = WKWebViewConfiguration()
+              c.allowsInlineMediaPlayback = true
+              let w = WKWebView(frame: UIScreen.main.bounds, configuration: c)
+              w.scrollView.isScrollEnabled = false
+              let u = Bundle.main.url(forResource: "index", withExtension: "html")!
+              w.loadFileURL(u, allowingReadAccessTo: u.deletingLastPathComponent())
+              let v = UIViewController()
+              v.view = w
+              window = UIWindow(frame: UIScreen.main.bounds)
+              window?.rootViewController = v
+              window?.makeKeyAndVisible()
+              return true
+            }
+          }
+          EOF
+          xcrun -sdk iphoneos swiftc -parse-as-library -target arm64-apple-ios15.0 app.swift -o $APP/FireOfShot
+          cat > $APP/Info.plist <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+          <key>CFBundleExecutable</key><string>FireOfShot</string>
+          <key>CFBundleIdentifier</key><string>com.exemplo.fireofshot</string>
+          <key>CFBundleName</key><string>FireOfShot</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleVersion</key><string>1</string>
+          <key>CFBundleShortVersionString</key><string>1.0</string>
+          <key>MinimumOSVersion</key><string>15.0</string>
+          <key>LSRequiresIPhoneOS</key><true/>
+          <key>UILaunchScreen</key><dict/>
+          <key>UIDeviceFamily</key><array><integer>1</integer></array>
+          <key>CFBundleIconFiles</key><array><string>icon.png</string></array>
+          </dict></plist>
+          EOF
+          cp index.html $APP/
+          if [ -f FireOfShot.jpg ]; then sips -s format png -z 180 180 FireOfShot.jpg --out $APP/icon.png; fi
+          zip -r FireOfShot.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FireOfShot
+          path: FireOfShot.ipa
